@@ -1,6 +1,6 @@
 "use client";
 
-import { saveContent } from "@/app/admin/actions";
+import { saveContent } from "@/app/admin-e8ce6d957796/actions";
 import EditorShell from "@/components/admin/EditorShell/EditorShell";
 import { FieldRow, ListField, Panel, RangeField, TextField } from "@/components/admin/Fields/Fields";
 import ImageField from "@/components/admin/ImageField/ImageField";
@@ -62,6 +62,7 @@ export default function AboutEditor({ initial }: { initial: About }) {
     >
       <Panel title="Hero">
         <ImageField
+          folder="hero"
           label="Background image"
           value={value.hero.image}
           onChange={(image) => update((d) => void (d.hero.image = image))}
@@ -130,6 +131,7 @@ export default function AboutEditor({ initial }: { initial: About }) {
           )}
         />
         <ImageField
+          folder="who-we-are"
           label="Image"
           value={value.whoWeAre.image}
           onChange={(image) => update((d) => void (d.whoWeAre.image = image))}
@@ -179,6 +181,7 @@ export default function AboutEditor({ initial }: { initial: About }) {
               </FieldRow>
               <TextField label="Text" multiline rows={3} value={item.text} onChange={(text) => set({ ...item, text })} />
               <ImageField
+                folder="experience"
                 label="Photo"
                 value={item.image}
                 onChange={(image) => set({ ...item, image })}

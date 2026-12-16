@@ -7,7 +7,8 @@ import {
   signOutOtherDevices,
   updateSessionLength,
   type SettingsResult,
-} from "@/app/admin/(panel)/settings/actions";
+} from "@/app/admin-e8ce6d957796/(panel)/settings/actions";
+import { useAdminDialog } from "@/components/admin/AdminDialog/AdminDialog";
 import { cx } from "@/lib/cx";
 import styles from "./SettingsForms.module.css";
 
@@ -43,6 +44,7 @@ export function PasswordForm() {
   return (
     <form
       action={action}
+      noValidate
       className={styles.form}
       // Clear the fields after a successful change.
       key={result?.ok ? "done" : "editing"}
@@ -150,6 +152,7 @@ export function SessionLengthForm({ current }: { current: number }) {
 }
 
 export function SignOutOthersButton() {
+  const ask = useAdminDialog();
   const [result, setResult] = useState<SettingsResult>(null);
   const [pending, start] = useTransition();
 
@@ -160,8 +163,13 @@ export function SignOutOthersButton() {
           type="button"
           className={styles.secondary}
           disabled={pending}
-          onClick={() => {
-            if (!window.confirm("Sign out every other device? This browser stays signed in.")) return;
+          onClick={async () => {
+            if (!(await ask({
+              kind: "leave",
+              title: "Sign out other devices?",
+              description: "Any other signed-in devices will need the admin password again. You’ll stay signed in here.",
+              confirmLabel: "Sign out devices",
+            }))) return;
             start(async () => setResult(await signOutOtherDevices()));
           }}
         >

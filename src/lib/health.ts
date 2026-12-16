@@ -6,7 +6,9 @@ import { readAuthSettings, LOCKOUT } from "@/lib/auth/store";
 import { readContent } from "@/lib/content";
 import { SOCIAL_LABELS, serviceHref } from "@/lib/content/links";
 import { siteContentSchema, type SiteContent, type SiteImage } from "@/lib/content/schema";
-import { STORAGE_DIR, contentStorage, mediaStorage } from "@/lib/content/storage";
+import { isUploadPath } from "@/lib/content/upload-path";
+import { usesHostGator } from "@/lib/content/hostgator";
+import { STORAGE_DIR, contentStorage, mediaStorage, usesPostgres } from "@/lib/content/storage";
 
 /* Checks behind the admin's Website health page. */
 
@@ -37,7 +39,7 @@ export type HealthReport = {
   server: Check[];
 };
 
-const UPLOAD_REFERENCE = /\/uploads\/([0-9a-f-]{36}\.(?:webp|png|jpg))/g;
+const UPLOAD_REFERENCE = /"\/uploads\/([^"]+)"/g;
 
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -66,34 +68,35 @@ type ImageSlot = { image: SiteImage; where: string; href: string; required?: boo
 
 function imageSlots(content: SiteContent): ImageSlot[] {
   const slots: ImageSlot[] = [
-    { image: content.home.hero.image, where: "Home › Hero", href: "/admin/home", required: true },
-    { image: content.home.about.image, where: "Home › About section", href: "/admin/home" },
-    { image: content.about.hero.image, where: "About › Hero", href: "/admin/about", required: true },
-    { image: content.about.whoWeAre.image, where: "About › Who we are", href: "/admin/about" },
+    { image: content.home.hero.image, where: "Home › Hero", href: "/admin-e8ce6d957796/home", required: true },
+    { image: content.home.about.image, where: "Home › About section", href: "/admin-e8ce6d957796/home" },
+    { image: content.about.hero.image, where: "About › Hero", href: "/admin-e8ce6d957796/about", required: true },
+    { image: content.about.whoWeAre.image, where: "About › Who we are", href: "/admin-e8ce6d957796/about" },
   ];
   content.about.experience.items.forEach((item, i) =>
     slots.push({
       image: item.image,
       where: `About › Experience › ${item.title || `#${i + 1}`}`,
-      href: "/admin/about",
+      href: "/admin-e8ce6d957796/about",
     }),
   );
   for (const service of content.services) {
-    const href = `/admin/services/${service.slug}`;
+    const href = `/admin-e8ce6d957796/services/${service.slug}`;
     slots.push({ image: service.image, where: `Services › ${service.title} › Card`, href });
     service.gallery.forEach((image, i) =>
       slots.push({ image, where: `Services › ${service.title} › Photo ${i + 1}`, href }),
     );
   }
-  content.works.projects.forEach((project, p) =>
-    project.shots.forEach((shot, s) =>
+  content.works.projects.forEach((project, p) => {
+    project.shots.forEach((shot, s) => {
+      if (shot.video && !shot.image.src) return;
       slots.push({
         image: shot.image,
-        where: `Works › ${project.title || `Project ${p + 1}`} › ${shot.caption || `Photo ${s + 1}`}`,
-        href: "/admin/works",
-      }),
-    ),
-  );
+        where: `Works › ${project.title || `Project ${p + 1}`} › ${shot.caption || `Media ${s + 1}`}`,
+        href: "/admin-e8ce6d957796/works",
+      });
+    });
+  });
   return slots;
 }
 
@@ -142,11 +145,11 @@ async function contentIssues(content: SiteContent): Promise<ContentIssue[]> {
       severity: "problem",
       where: "Contact › Email",
       message: "No email address, so quote requests have nowhere to go.",
-      href: "/admin/contact",
+      href: "/admin-e8ce6d957796/contact",
     });
   }
   if (!contact.phone) {
-    issues.push({ severity: "warning", where: "Contact › Phone", message: "No phone number.", href: "/admin/contact" });
+    issues.push({ severity: "warning", where: "Contact › Phone", message: "No phone number.", href: "/admin-e8ce6d957796/contact" });
   }
   for (const social of contact.socials) {
     if (isPlaceholderUrl(social.url)) {
@@ -154,17 +157,17 @@ async function contentIssues(content: SiteContent): Promise<ContentIssue[]> {
         severity: "warning",
         where: `Contact › Social links › ${SOCIAL_LABELS[social.platform]}`,
         message: "Points to the platform's home page, not your profile.",
-        href: "/admin/contact",
+        href: "/admin-e8ce6d957796/contact",
       });
     }
   }
 
   if (content.services.length === 0) {
-    issues.push({ severity: "warning", where: "Services", message: "There are no services.", href: "/admin/services" });
+    issues.push({ severity: "warning", where: "Services", message: "There are no services.", href: "/admin-e8ce6d957796/services" });
   }
   for (const service of content.services) {
     const where = `Services › ${service.title}`;
-    const href = `/admin/services/${service.slug}`;
+    const href = `/admin-e8ce6d957796/services/${service.slug}`;
     if (!service.description) issues.push({ severity: "warning", where, message: "Card has no text.", href });
     if (!service.overview) issues.push({ severity: "warning", where, message: "Page has no overview paragraph.", href });
     if (service.capabilities.length === 0) {
@@ -172,8 +175,18 @@ async function contentIssues(content: SiteContent): Promise<ContentIssue[]> {
     }
   }
   content.works.projects.forEach((project, i) => {
+    for (const [index, shot] of project.shots.entries()) {
+      if (shot.video && !uploads.has(shot.video.slice("/uploads/".length))) {
+        issues.push({
+          severity: "problem",
+          where: `Works › ${project.title || `Project ${i + 1}`} › ${shot.caption || `Media ${index + 1}`}`,
+          message: "The video file is missing.",
+          href: "/admin-e8ce6d957796/works",
+        });
+      }
+    }
     if (!project.title) {
-      issues.push({ severity: "warning", where: `Works › Project ${i + 1}`, message: "Project has no name.", href: "/admin/works" });
+      issues.push({ severity: "warning", where: `Works › Project ${i + 1}`, message: "Project has no name.", href: "/admin-e8ce6d957796/works" });
     }
   });
 
@@ -187,9 +200,14 @@ export async function findUnusedUploads() {
   const referenced = new Set<string>();
   const texts = [JSON.stringify(await readContent()), ...(await contentStorage.history()).map((v) => v.json)];
   for (const text of texts) {
-    for (const match of text.matchAll(UPLOAD_REFERENCE)) referenced.add(match[1]);
+    for (const [, fileName] of text.matchAll(UPLOAD_REFERENCE)) {
+      if (isUploadPath(fileName)) referenced.add(fileName);
+    }
   }
-  return (await mediaStorage.list()).filter((file) => !referenced.has(file.fileName));
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  return (await mediaStorage.list()).filter((file) =>
+    !referenced.has(file.fileName) && (!usesHostGator || file.modified.getTime() <= cutoff),
+  );
 }
 
 async function storageWritable() {
@@ -208,21 +226,25 @@ async function storageChecks(): Promise<{ checks: Check[]; unusedUploads: Health
   const checks: Check[] = [];
   const production = process.env.NODE_ENV === "production";
 
-  checks.push(
-    (await storageWritable())
-      ? { label: "Storage folder", value: "Can be written to", severity: "ok", detail: STORAGE_DIR }
-      : { label: "Storage folder", value: "Can't be written to, so saves and uploads will fail", severity: "problem", detail: STORAGE_DIR },
-  );
-  checks.push(
-    production && !process.env.CONTENT_DIR
-      ? {
-          label: "Location",
-          value: "Inside the site's own folder",
-          severity: "warning",
-          detail: "A redeploy could replace it. Set CONTENT_DIR to a folder outside the site and back it up.",
-        }
-      : { label: "Location", value: process.env.CONTENT_DIR ? "Set by CONTENT_DIR" : "Default folder", severity: "ok" },
-  );
+  if (usesPostgres && usesHostGator) {
+    checks.push({ label: "Storage", value: "PostgreSQL and HostGator", severity: "ok" });
+  } else {
+    checks.push(
+      (await storageWritable())
+        ? { label: "Storage folder", value: "Can be written to", severity: "ok", detail: STORAGE_DIR }
+        : { label: "Storage folder", value: "Can't be written to, so saves and uploads will fail", severity: "problem", detail: STORAGE_DIR },
+    );
+    checks.push(
+      production && !process.env.CONTENT_DIR
+        ? {
+            label: "Location",
+            value: "Inside the site's own folder",
+            severity: "warning",
+            detail: "A redeploy could replace it. Set CONTENT_DIR to a folder outside the site and back it up.",
+          }
+        : { label: "Location", value: process.env.CONTENT_DIR ? "Set by CONTENT_DIR" : "Default folder", severity: "ok" },
+    );
+  }
 
   const saved = await contentStorage.stat();
   const raw = await contentStorage.read();
@@ -233,7 +255,7 @@ async function storageChecks(): Promise<{ checks: Check[]; unusedUploads: Health
       label: "Saved content",
       value: "Unreadable, so the site is showing the default content",
       severity: "problem",
-      detail: "Restore a recent version from the history folder.",
+      detail: "Restore a recent content revision.",
     });
   } else {
     checks.push({ label: "Saved content", value: `${formatBytes(saved.size)}, last saved`, at: saved.modified.toISOString(), severity: "ok" });
@@ -249,7 +271,7 @@ async function storageChecks(): Promise<{ checks: Check[]; unusedUploads: Health
 
   const uploads = await mediaStorage.list();
   checks.push({
-    label: "Uploaded images",
+    label: "Uploaded media",
     value: `${uploads.length} (${formatBytes(uploads.reduce((sum, file) => sum + file.size, 0))})`,
     severity: "ok",
   });
@@ -257,17 +279,19 @@ async function storageChecks(): Promise<{ checks: Check[]; unusedUploads: Health
   const unused = await findUnusedUploads();
   const unusedBytes = unused.reduce((sum, file) => sum + file.size, 0);
 
-  try {
-    const disk = await statfs(STORAGE_DIR);
-    const free = disk.bavail * disk.bsize;
-    const total = disk.blocks * disk.bsize;
-    checks.push({
-      label: "Free disk space",
-      value: `${formatBytes(free)} of ${formatBytes(total)}`,
-      severity: free < 200 * 1024 ** 2 ? "problem" : free < 1024 ** 3 ? "warning" : "ok",
-    });
-  } catch {
-    checks.push({ label: "Free disk space", value: "Couldn't be measured", severity: "warning" });
+  if (!usesPostgres || !usesHostGator) {
+    try {
+      const disk = await statfs(STORAGE_DIR);
+      const free = disk.bavail * disk.bsize;
+      const total = disk.blocks * disk.bsize;
+      checks.push({
+        label: "Free disk space",
+        value: `${formatBytes(free)} of ${formatBytes(total)}`,
+        severity: free < 200 * 1024 ** 2 ? "problem" : free < 1024 ** 3 ? "warning" : "ok",
+      });
+    } catch {
+      checks.push({ label: "Free disk space", value: "Couldn't be measured", severity: "warning" });
+    }
   }
 
   return { checks, unusedUploads: { count: unused.length, bytes: unusedBytes } };

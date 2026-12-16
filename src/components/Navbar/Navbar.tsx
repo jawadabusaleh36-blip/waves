@@ -335,7 +335,6 @@ export default function Navbar({ services, socials, pathname }: NavbarProps & { 
           <Button href="/contact" arrow="circle" onClick={() => closeMenu()}>
             Let&rsquo;s Plan Your Event
           </Button>
-          <SocialLinks links={socials} />
         </div>
       </div>
     </>

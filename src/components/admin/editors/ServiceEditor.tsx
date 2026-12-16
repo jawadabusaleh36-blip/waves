@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Trash2, WandSparkles } from "lucide-react";
-import { deleteService, saveService } from "@/app/admin/actions";
+import { deleteService, saveService } from "@/app/admin-e8ce6d957796/actions";
+import { useAdminDialog } from "@/components/admin/AdminDialog/AdminDialog";
 import AdminLink from "@/components/admin/AdminLink";
 import EditorShell from "@/components/admin/EditorShell/EditorShell";
 import { FieldRow, ListField, Panel, TextField } from "@/components/admin/Fields/Fields";
@@ -31,6 +32,7 @@ type ServiceEditorProps = {
 };
 
 export default function ServiceEditor({ initial, otherSlugs, savedAt }: ServiceEditorProps) {
+  const ask = useAdminDialog();
   const router = useRouter();
   const [deleting, startDelete] = useTransition();
   const { value, update, dirty, save, saving, result } = useDraft(
@@ -39,7 +41,7 @@ export default function ServiceEditor({ initial, otherSlugs, savedAt }: ServiceE
       const outcome = await saveService(initial.slug, service);
       // A new slug means a new address for this editor too.
       if (outcome.ok && outcome.slug && outcome.slug !== initial.slug) {
-        router.replace(`/admin/services/${outcome.slug}?saved=${encodeURIComponent(outcome.savedAt)}`);
+        router.replace(`/admin-e8ce6d957796/services/${outcome.slug}?saved=${encodeURIComponent(outcome.savedAt)}`);
       }
       return outcome;
     },
@@ -54,7 +56,7 @@ export default function ServiceEditor({ initial, otherSlugs, savedAt }: ServiceE
       description={
         <>
           Edit this service&rsquo;s card and its own page.{" "}
-          <AdminLink href="/admin/services">Back to all services</AdminLink>
+          <AdminLink href="/admin-e8ce6d957796/services">Back to all services</AdminLink>
         </>
       }
       viewHref={`/services/${initial.slug}`}
@@ -67,12 +69,22 @@ export default function ServiceEditor({ initial, otherSlugs, savedAt }: ServiceE
           type="button"
           className={styles.deleteButton}
           disabled={deleting}
-          onClick={() => {
-            if (!window.confirm(`Delete "${value.title}"? Its page will be removed from the site.`)) return;
+          onClick={async () => {
+            if (!(await ask({
+              kind: "remove",
+              title: "Delete service?",
+              description: `“${initial.title}” and its public page will be removed immediately.`,
+              confirmLabel: "Delete service",
+            }))) return;
             startDelete(async () => {
               const outcome = await deleteService(initial.slug);
-              if (outcome.ok) router.push("/admin/services");
-              else window.alert(outcome.message);
+              if (outcome.ok) router.push("/admin-e8ce6d957796/services");
+              else await ask({
+                kind: "error",
+                title: "Couldn’t delete service",
+                description: outcome.message,
+                confirmLabel: "Close",
+              });
             });
           }}
         >
@@ -116,6 +128,7 @@ export default function ServiceEditor({ initial, otherSlugs, savedAt }: ServiceE
           onChange={(description) => update((d) => void (d.description = description))}
         />
         <ImageField
+          folder="service-cards"
           label="Card image"
           value={value.image}
           onChange={(image) => update((d) => void (d.image = image))}
@@ -147,7 +160,7 @@ export default function ServiceEditor({ initial, otherSlugs, savedAt }: ServiceE
           addLabel="Add photo"
           max={12}
           renderItem={(image, set) => (
-            <ImageField label="Photo" value={image} onChange={set} defaultAspect="16/11" allowAspect />
+            <ImageField folder="service-gallery" label="Photo" value={image} onChange={set} defaultAspect="16/11" allowAspect />
           )}
         />
       </Panel>

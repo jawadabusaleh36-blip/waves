@@ -2,8 +2,11 @@
 
 import { useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { ImageOff, LoaderCircle, RotateCcw, Trash2, Upload } from "lucide-react";
+import { useAdminDialog } from "@/components/admin/AdminDialog/AdminDialog";
 import { RangeField, SelectField, TextField } from "@/components/admin/Fields/Fields";
+import { uploadMedia } from "@/components/admin/uploadMedia";
 import SiteImage from "@/components/ui/SiteImage/SiteImage";
+import type { UploadFolder } from "@/lib/content/upload-path";
 import type { ImageAspect, SiteImage as SiteImageData } from "@/lib/content/schema";
 import { cx } from "@/lib/cx";
 import styles from "./ImageField.module.css";
@@ -18,6 +21,7 @@ const ASPECT_OPTIONS: { value: ImageAspect; label: string }[] = [
 
 type ImageFieldProps = {
   label: string;
+  folder: UploadFolder;
   value: SiteImageData;
   onChange: (value: SiteImageData) => void;
   /** The frame's shape on the site, used for the preview when the aspect is "auto". */
@@ -29,10 +33,9 @@ type ImageFieldProps = {
   hint?: string;
 };
 
-type UploadResponse = { src: string; blurDataURL: string } | { error: string };
-
 export default function ImageField({
   label,
+  folder,
   value,
   onChange,
   defaultAspect,
@@ -40,6 +43,7 @@ export default function ImageField({
   allowEmpty = true,
   hint,
 }: ImageFieldProps) {
+  const ask = useAdminDialog();
   const fileInput = useRef<HTMLInputElement>(null);
   const statusId = useId();
   const [uploading, setUploading] = useState(false);
@@ -52,18 +56,11 @@ export default function ImageField({
     setUploading(true);
     setError(null);
     try {
-      const body = new FormData();
-      body.append("file", file);
-      const response = await fetch("/api/admin/upload", { method: "POST", body });
-      const data = (await response.json().catch(() => ({ error: "Upload failed." }))) as UploadResponse;
-      if (!response.ok || "error" in data) {
-        setError("error" in data ? data.error : "Upload failed.");
-        return;
-      }
+      const data = await uploadMedia(file, folder);
       // A new photo starts centred and unzoomed; the old description no longer fits it.
       onChange({ ...value, src: data.src, blurDataURL: data.blurDataURL, alt: "", focalX: 50, focalY: 50, zoom: 1 });
-    } catch {
-      setError("Upload failed. Check your connection and try again.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "The upload failed. Try again.");
     } finally {
       setUploading(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -129,8 +126,13 @@ export default function ImageField({
             <button
               type="button"
               className={cx(styles.button, styles.danger)}
-              onClick={() => {
-                if (window.confirm("Remove this image? The frame will show empty.")) {
+              onClick={async () => {
+                if (await ask({
+                  kind: "remove",
+                  title: "Remove this image?",
+                  description: "This frame will be empty when you save your changes.",
+                  confirmLabel: "Remove image",
+                })) {
                   onChange({ ...value, src: "", alt: "", blurDataURL: undefined });
                 }
               }}
@@ -149,8 +151,7 @@ export default function ImageField({
       <div className={styles.body}>
         <div
           className={cx(styles.preview, hasImage && styles.interactive)}
-          // Width capped from the ratio, so tall frames stay ≤ 360px high without distorting.
-          style={{ aspectRatio: aspect, maxWidth: `calc(360px * (${aspect}))` }}
+          style={{ aspectRatio: aspect }}
           onClick={onPreviewClick}
           onKeyDown={onPreviewKeyDown}
           tabIndex={hasImage ? 0 : -1}

@@ -2,7 +2,10 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { isUploadPath, UPLOAD_FOLDERS, type UploadFolder } from "./upload-path";
 import type { SiteContent } from "./schema";
+import { postgresContentStorage, postgresSettingsStorage } from "./postgres";
+import { hostGatorMediaStorage, usesHostGator } from "./hostgator";
 
 /*
  * Where edited content, uploaded images and admin settings live. Each sits
@@ -16,7 +19,7 @@ export type StoredFile = { fileName: string; size: number; modified: Date };
 export interface ContentStorage {
   /** The saved content, or null if nothing has been saved yet. */
   read(): Promise<unknown | null>;
-  write(content: SiteContent): Promise<void>;
+  mutate<T>(change: (current: unknown | null) => { content?: SiteContent; result: T }): Promise<T>;
   /** Size and time of the last save, or null before the first save. */
   stat(): Promise<{ size: number; modified: Date } | null>;
   /** Earlier saved versions as raw JSON, newest first. */
@@ -25,8 +28,8 @@ export interface ContentStorage {
 
 export interface MediaStorage {
   /** Stores an image and returns the public URL it's served from. */
-  save(data: Buffer, extension: string): Promise<string>;
-  /** Reads an uploaded file by its file name, or null if it doesn't exist. */
+  save(data: Buffer, extension: string, folder?: UploadFolder): Promise<string>;
+  /** Reads an uploaded file by its path relative to the upload root, or null if it doesn't exist. */
   read(fileName: string): Promise<Buffer | null>;
   list(): Promise<StoredFile[]>;
   remove(fileName: string): Promise<void>;
@@ -35,7 +38,7 @@ export interface MediaStorage {
 /** Small JSON documents such as the admin login settings. */
 export interface SettingsStorage {
   read(key: string): Promise<unknown | null>;
-  write(key: string, value: unknown): Promise<void>;
+  mutate<T>(key: string, change: (current: unknown | null) => { document: unknown; result: T }): Promise<T>;
 }
 
 /** Root folder for saved data. Must be on a persistent disk in production. */
@@ -49,9 +52,6 @@ const UPLOADS_DIR = path.join(STORAGE_DIR, "uploads");
 const SETTINGS_DIR = path.join(STORAGE_DIR, "settings");
 /** Previous versions kept, so an accidental save can be rolled back by hand. */
 const HISTORY_LIMIT = 30;
-
-/** Upload file names are generated, never user-supplied: <uuid>.<ext>. */
-export const UPLOAD_NAME_PATTERN = /^[0-9a-f-]{36}\.(webp|png|jpg)$/;
 
 function isMissing(error: unknown) {
   return (error as NodeJS.ErrnoException).code === "ENOENT";
@@ -89,10 +89,24 @@ async function listFiles(dir: string, accept: (name: string) => boolean): Promis
   );
 }
 
+function serialized() {
+  let queue: Promise<unknown> = Promise.resolve();
+  return <T>(work: () => Promise<T>) => {
+    const run = queue.then(work);
+    queue = run.catch(() => undefined);
+    return run;
+  };
+}
+
+const contentQueue = serialized();
+const settingsQueue = serialized();
+
 const fileContentStorage: ContentStorage = {
   read: () => readJson(CONTENT_FILE),
 
-  async write(content) {
+  mutate: (change) => contentQueue(async () => {
+    const { content, result } = change(await readJson(CONTENT_FILE));
+    if (!content) return result;
     const json = JSON.stringify(content, null, 2);
     await writeAtomically(CONTENT_FILE, json);
 
@@ -104,7 +118,8 @@ const fileContentStorage: ContentStorage = {
         .slice(0, Math.max(0, versions.length - HISTORY_LIMIT))
         .map((name) => rm(path.join(HISTORY_DIR, name), { force: true })),
     );
-  },
+    return result;
+  }),
 
   async stat() {
     try {
@@ -129,14 +144,15 @@ const fileContentStorage: ContentStorage = {
 };
 
 const fileMediaStorage: MediaStorage = {
-  async save(data, extension) {
-    const fileName = `${randomUUID()}.${extension}`;
+  async save(data, extension, folder) {
+    const name = `${randomUUID()}.${extension}`;
+    const fileName = folder ? `${folder}/${name}` : name;
     await writeAtomically(path.join(UPLOADS_DIR, fileName), data);
     return `/uploads/${fileName}`;
   },
 
   async read(fileName) {
-    if (!UPLOAD_NAME_PATTERN.test(fileName)) return null;
+    if (!isUploadPath(fileName)) return null;
     try {
       return await readFile(path.join(UPLOADS_DIR, fileName));
     } catch (error) {
@@ -145,20 +161,31 @@ const fileMediaStorage: MediaStorage = {
     }
   },
 
-  list: () => listFiles(UPLOADS_DIR, (name) => UPLOAD_NAME_PATTERN.test(name)),
+  async list() {
+    const groups = await Promise.all(["", ...UPLOAD_FOLDERS].map(async (folder) => {
+      const files = await listFiles(path.join(UPLOADS_DIR, folder), (name) => isUploadPath(folder ? `${folder}/${name}` : name));
+      return folder ? files.map((file) => ({ ...file, fileName: `${folder}/${file.fileName}` })) : files;
+    }));
+    return groups.flat();
+  },
 
   async remove(fileName) {
-    if (!UPLOAD_NAME_PATTERN.test(fileName)) return;
+    if (!isUploadPath(fileName)) return;
     await rm(path.join(UPLOADS_DIR, fileName), { force: true });
   },
 };
 
 const fileSettingsStorage: SettingsStorage = {
   read: (key) => readJson(path.join(SETTINGS_DIR, `${key}.json`)),
-  write: (key, value) =>
-    writeAtomically(path.join(SETTINGS_DIR, `${key}.json`), JSON.stringify(value, null, 2)),
+  mutate: (key, change) => settingsQueue(async () => {
+    const file = path.join(SETTINGS_DIR, `${key}.json`);
+    const { document, result } = change(await readJson(file));
+    await writeAtomically(file, JSON.stringify(document, null, 2));
+    return result;
+  }),
 };
 
-export const contentStorage: ContentStorage = fileContentStorage;
-export const mediaStorage: MediaStorage = fileMediaStorage;
-export const settingsStorage: SettingsStorage = fileSettingsStorage;
+export const usesPostgres = Boolean(process.env.DATABASE_URL || process.env.VERCEL === "1");
+export const contentStorage: ContentStorage = usesPostgres ? postgresContentStorage : fileContentStorage;
+export const mediaStorage: MediaStorage = usesHostGator ? hostGatorMediaStorage : fileMediaStorage;
+export const settingsStorage: SettingsStorage = usesPostgres ? postgresSettingsStorage : fileSettingsStorage;

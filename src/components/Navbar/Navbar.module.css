@@ -291,11 +291,42 @@
   .bar {
     display: flex;
     justify-content: space-between;
+    gap: 12px;
   }
 
-  .nav,
-  .barSocials {
+  .nav {
     display: none;
+  }
+
+  .logoLink {
+    flex-shrink: 0;
+  }
+
+  .end {
+    min-width: 0;
+    gap: 6px;
+  }
+
+  /* Social icons stay in the bar; if there are too many to fit, they scroll sideways. */
+  .barSocials {
+    min-width: 0;
+    gap: 6px;
+    padding: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .barSocials::-webkit-scrollbar {
+    display: none;
+  }
+
+  .barSocials .iconButton {
+    width: 36px;
+    height: 36px;
+  }
+
+  .menuButton {
+    flex-shrink: 0;
   }
 
   .menuButton {

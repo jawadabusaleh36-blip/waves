@@ -40,7 +40,7 @@ export async function isAdmin() {
 
 /** Use at the top of every admin page and Server Function. */
 export async function requireAdmin() {
-  if (!(await isAdmin())) redirect("/admin/login");
+  if (!(await isAdmin())) redirect("/admin-e8ce6d957796/login");
 }
 
 /** Signs this browser in (or re-signs it after the session key changed). */

@@ -35,6 +35,7 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -85,12 +86,15 @@
 
 .body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: 18px;
 }
 
 /* Mirrors the site frame, so what you see is how it renders. */
+.body:has(.controls) {
+  grid-template-columns: minmax(0, min(50%, 640px)) minmax(0, 1fr);
+}
+
 .preview {
   position: relative;
   width: 100%;
@@ -98,6 +102,10 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background-color: var(--surface-2);
+}
+
+.preview:not(.interactive) {
+  max-height: 220px;
 }
 
 .interactive {
@@ -149,7 +157,7 @@
 
 .segmented {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--border);
@@ -201,8 +209,37 @@
   font-weight: 600;
 }
 
-@media (max-width: 720px) {
-  .body {
+@media (max-width: 860px) {
+  .body:has(.controls) {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+@media (max-width: 600px) {
+  .actions {
+    width: 100%;
+  }
+
+  .button {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .segment {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+  }
+
+  .linkButton {
+    min-height: 44px;
+  }
+}
+
+.videoPreview {
+  width: 100%;
+  max-height: 360px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
 }

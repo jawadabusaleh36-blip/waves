@@ -60,15 +60,17 @@ export default function ServiceDetail({ service }: { service: Service }) {
             {capabilities.map(({ title: cardTitle, text }, index) => (
               <li
                 key={index}
-                className={styles.card}
+                className={styles.item}
                 data-reveal
                 style={{ "--reveal-delay": `${index * 90}ms` } as CSSProperties}
               >
-                <span className={styles.number} aria-hidden="true">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <h3 className={styles.cardTitle}>{cardTitle}</h3>
-                <p className={styles.cardText}>{text}</p>
+                <div className={styles.card}>
+                  <span className={styles.number} aria-hidden="true">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className={styles.cardTitle}>{cardTitle}</h3>
+                  <p className={styles.cardText}>{text}</p>
+                </div>
               </li>
             ))}
           </ol>

@@ -6,6 +6,7 @@
 
 .slugRow > :first-child {
   flex: 1;
+  min-width: 0;
 }
 
 .slugButton {
@@ -51,4 +52,17 @@
 .deleteButton:disabled {
   cursor: progress;
   opacity: 0.6;
+}
+
+@media (max-width: 600px) {
+  .slugRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .slugButton {
+    justify-content: center;
+    min-height: 44px;
+    margin-top: 0;
+  }
 }

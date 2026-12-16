@@ -1,11 +1,11 @@
 "use client";
 
-import { saveContent } from "@/app/admin/actions";
+import { saveContent } from "@/app/admin-e8ce6d957796/actions";
 import EditorShell from "@/components/admin/EditorShell/EditorShell";
 import { FieldRow, ListField, Panel, TagsField, TextField } from "@/components/admin/Fields/Fields";
-import ImageField from "@/components/admin/ImageField/ImageField";
+import WorksMediaField from "./WorksMediaField";
 import { useDraft } from "@/components/admin/useDraft";
-import { emptyImage, type Project, type SiteContent } from "@/lib/content/schema";
+import { emptyImage, type Project, type ProjectShot, type SiteContent } from "@/lib/content/schema";
 
 type Works = SiteContent["works"];
 
@@ -32,7 +32,7 @@ export default function WorksEditor({ initial }: { initial: Works }) {
   return (
     <EditorShell
       title="Works"
-      description="Add or remove projects on the Works page, and edit their details and photos."
+      description="Add or remove projects on the Works page, and edit their details, photos, and videos."
       viewHref="/works"
       dirty={dirty}
       saving={saving}
@@ -107,13 +107,13 @@ export default function WorksEditor({ initial }: { initial: Works }) {
                 value={project.description}
                 onChange={(description) => set({ ...project, description })}
               />
-              <ListField
-                label="Photos"
+              <ListField<ProjectShot>
+                label="Media"
                 items={project.shots}
                 onChange={(shots) => set({ ...project, shots })}
                 create={() => ({ caption: "", note: "", image: emptyImage() })}
-                itemTitle={(shot, index) => shot.caption || `Photo ${index + 1}`}
-                addLabel="Add photo"
+                itemTitle={(shot, index) => shot.caption || `${shot.video ? "Video" : "Photo"} ${index + 1}`}
+                addLabel="Add media"
                 max={8}
                 renderItem={(shot, setShot) => (
                   <>
@@ -121,13 +121,7 @@ export default function WorksEditor({ initial }: { initial: Works }) {
                       <TextField label="Caption" value={shot.caption} onChange={(caption) => setShot({ ...shot, caption })} />
                       <TextField label="Small note" value={shot.note} onChange={(note) => setShot({ ...shot, note })} />
                     </FieldRow>
-                    <ImageField
-                      label="Photo"
-                      value={shot.image}
-                      onChange={(image) => setShot({ ...shot, image })}
-                      defaultAspect="16/10"
-                      allowAspect
-                    />
+                    <WorksMediaField shot={shot} onChange={setShot} />
                   </>
                 )}
               />

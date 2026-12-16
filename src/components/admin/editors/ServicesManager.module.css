@@ -44,7 +44,6 @@
   font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .title:hover {
@@ -126,10 +125,29 @@
 
 @media (max-width: 600px) {
   .row {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .thumb {
+    width: 56px;
   }
 
   .actions {
-    width: 100%;
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+
+  .iconButton {
+    flex: 1 1 44px;
+    width: auto;
+    min-height: 44px;
+  }
+
+  .addButton {
+    align-self: stretch;
+    justify-content: center;
+    min-height: 44px;
   }
 }

@@ -14,11 +14,11 @@ type LoginPageProps = { searchParams: Promise<{ next?: string }> };
 /** Needs request-time data (env, cookies), so it renders per request. */
 async function LoginCard({ searchParams }: LoginPageProps) {
   await connection();
-  if (await isAdmin()) redirect("/admin");
+  if (await isAdmin()) redirect("/admin-e8ce6d957796");
   const { next } = await searchParams;
 
   return (await isAdminConfigured()) ? (
-    <LoginForm next={typeof next === "string" ? next : "/admin"} />
+    <LoginForm next={typeof next === "string" ? next : "/admin-e8ce6d957796"} />
   ) : (
     <div className={styles.notice}>
       <p>The admin dashboard isn&rsquo;t set up yet.</p>

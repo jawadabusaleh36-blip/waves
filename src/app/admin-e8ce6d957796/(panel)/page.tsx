@@ -24,43 +24,43 @@ export default async function AdminDashboard() {
 
   const cards = [
     {
-      href: "/admin/home",
+      href: "/admin-e8ce6d957796/home",
       icon: House,
       title: "Home page",
       text: "Hero image and headline, highlights, stats and section texts.",
     },
     {
-      href: "/admin/about",
+      href: "/admin-e8ce6d957796/about",
       icon: Info,
       title: "About page",
       text: `Images, texts and ${content.about.experience.items.length} experience cards.`,
     },
     {
-      href: "/admin/services",
+      href: "/admin-e8ce6d957796/services",
       icon: Wrench,
       title: "Services",
       text: `${content.services.length} services: cards, pages and photos.`,
     },
     {
-      href: "/admin/works",
+      href: "/admin-e8ce6d957796/works",
       icon: BriefcaseBusiness,
       title: "Works",
       text: `${content.works.projects.length} projects on the Works page.`,
     },
     {
-      href: "/admin/contact",
+      href: "/admin-e8ce6d957796/contact",
       icon: Phone,
       title: "Contact & socials",
       text: `${content.contact.name}, phone, email and ${content.contact.socials.length} social links.`,
     },
     {
-      href: "/admin/health",
+      href: "/admin-e8ce6d957796/health",
       icon: Activity,
       title: "Website health",
       text: healthText,
     },
     {
-      href: "/admin/settings",
+      href: "/admin-e8ce6d957796/settings",
       icon: KeyRound,
       title: "Login settings",
       text: "Password, session length and recent sign-ins.",

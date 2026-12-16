@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition, type MouseEvent } from "react";
-import type { SaveResult } from "@/app/admin/actions";
+import { useEffect, useState, useTransition } from "react";
+import type { SaveResult } from "@/app/admin-e8ce6d957796/actions";
 
 // How many editors on screen have unsaved changes; in-app links ask before leaving.
 let unsavedEditors = 0;
 
-/** onClick for links inside the admin: cancels the navigation if edits would be lost. */
-export function confirmLeave(event: MouseEvent) {
-  if (unsavedEditors > 0 && !window.confirm("You have unsaved changes. Leave without saving?")) {
-    event.preventDefault();
-  }
+export function hasUnsavedChanges() {
+  return unsavedEditors > 0;
 }
 
 /**
@@ -47,15 +44,11 @@ export function useDraft<T>(
     });
   }
 
-  // Warn before closing the tab or leaving through the sidebar with unsaved edits.
   useEffect(() => {
     if (!dirty) return;
     unsavedEditors += 1;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
       unsavedEditors -= 1;
-      window.removeEventListener("beforeunload", onBeforeUnload);
     };
   }, [dirty]);
 

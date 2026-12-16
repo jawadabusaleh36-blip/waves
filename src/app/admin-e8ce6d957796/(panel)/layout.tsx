@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { AdminDialogProvider } from "@/components/admin/AdminDialog/AdminDialog";
 import AdminSidebar from "@/components/admin/AdminSidebar/AdminSidebar";
 import { requireAdmin } from "@/lib/auth";
 import styles from "./layout.module.css";
@@ -11,13 +12,15 @@ async function SignedIn({ children }: { children: ReactNode }) {
 
 export default function PanelLayout({ children }: { children: ReactNode }) {
   return (
-    <div className={styles.shell}>
-      <AdminSidebar />
-      <main id="main" className={styles.main}>
-        <Suspense fallback={<p className={styles.loading}>Loading…</p>}>
-          <SignedIn>{children}</SignedIn>
-        </Suspense>
-      </main>
-    </div>
+    <AdminDialogProvider>
+      <div className={styles.shell}>
+        <AdminSidebar />
+        <main id="main" className={styles.main}>
+          <Suspense fallback={<p className={styles.loading}>Loading…</p>}>
+            <SignedIn>{children}</SignedIn>
+          </Suspense>
+        </main>
+      </div>
+    </AdminDialogProvider>
   );
 }

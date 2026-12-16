@@ -9,7 +9,8 @@ import {
   moveService,
   saveContent,
   type SaveResult,
-} from "@/app/admin/actions";
+} from "@/app/admin-e8ce6d957796/actions";
+import { useAdminDialog } from "@/components/admin/AdminDialog/AdminDialog";
 import AdminLink from "@/components/admin/AdminLink";
 import EditorShell from "@/components/admin/EditorShell/EditorShell";
 import { FieldRow, Panel, TextField } from "@/components/admin/Fields/Fields";
@@ -27,6 +28,7 @@ type ServicesManagerProps = {
 };
 
 export default function ServicesManager({ initialPage, services }: ServicesManagerProps) {
+  const ask = useAdminDialog();
   const router = useRouter();
   const [busy, startAction] = useTransition();
   const [listError, setListError] = useState<string | null>(null);
@@ -75,7 +77,7 @@ export default function ServicesManager({ initialPage, services }: ServicesManag
                 )}
               </div>
               <div className={styles.info}>
-                <AdminLink href={`/admin/services/${service.slug}`} className={styles.title}>
+                <AdminLink href={`/admin-e8ce6d957796/services/${service.slug}`} className={styles.title}>
                   {service.title}
                 </AdminLink>
                 <span className={styles.url}>{serviceHref(service)}</span>
@@ -109,7 +111,7 @@ export default function ServicesManager({ initialPage, services }: ServicesManag
                   <ExternalLink size={16} aria-hidden="true" />
                 </a>
                 <AdminLink
-                  href={`/admin/services/${service.slug}`}
+                  href={`/admin-e8ce6d957796/services/${service.slug}`}
                   className={styles.iconButton}
                   aria-label={`Edit ${service.title}`}
                 >
@@ -120,8 +122,13 @@ export default function ServicesManager({ initialPage, services }: ServicesManag
                   className={`${styles.iconButton} ${styles.danger}`}
                   aria-label={`Delete ${service.title}`}
                   disabled={busy}
-                  onClick={() => {
-                    if (window.confirm(`Delete "${service.title}"? Its page will be removed from the site.`)) {
+                  onClick={async () => {
+                    if (await ask({
+                      kind: "remove",
+                      title: "Delete service?",
+                      description: `“${service.title}” and its public page will be removed immediately.`,
+                      confirmLabel: "Delete service",
+                    })) {
                       run(() => deleteService(service.slug));
                     }
                   }}
@@ -137,7 +144,16 @@ export default function ServicesManager({ initialPage, services }: ServicesManag
           type="button"
           className={styles.addButton}
           disabled={busy || services.length >= 24}
-          onClick={() => run(() => createService())}
+          onClick={async () => {
+            if (await ask({
+              kind: "add",
+              title: "Add a service?",
+              description: dirty
+                ? "The service will appear on the website immediately. Unsaved edits to the Services page heading will be lost."
+                : "The service will appear on the website immediately. Its editor will open so you can fill in the details.",
+              confirmLabel: "Add service",
+            })) run(() => createService());
+          }}
         >
           <Plus size={16} aria-hidden="true" />
           Add service

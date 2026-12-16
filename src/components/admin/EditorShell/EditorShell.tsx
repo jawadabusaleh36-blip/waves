@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import { CircleAlert, CircleCheck, ExternalLink, LoaderCircle, Save } from "lucide-react";
-import type { SaveResult } from "@/app/admin/actions";
+import { useAdminDialog } from "@/components/admin/AdminDialog/AdminDialog";
+import type { SaveResult } from "@/app/admin-e8ce6d957796/actions";
 import { cx } from "@/lib/cx";
 import styles from "./EditorShell.module.css";
 
@@ -32,6 +33,7 @@ export default function EditorShell({
   actions,
   children,
 }: EditorShellProps) {
+  const ask = useAdminDialog();
   const failed = result && !result.ok ? result : null;
 
   let status: ReactNode = "All changes saved";
@@ -52,9 +54,15 @@ export default function EditorShell({
       // The server validates everything and lists every problem; the browser's
       // bubbles would only show one at a time.
       noValidate
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
-        onSave();
+        if (!dirty || saving) return;
+        if (await ask({
+          kind: "publish",
+          title: "Publish your changes?",
+          description: "These edits will appear on the public website as soon as they’re saved.",
+          confirmLabel: "Save changes",
+        })) onSave();
       }}
     >
       <header className={styles.header}>

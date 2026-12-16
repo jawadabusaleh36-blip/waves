@@ -4,6 +4,8 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { requireAdmin } from "@/lib/auth";
 import { readContent } from "@/lib/content";
+import { isUploadPath } from "@/lib/content/upload-path";
+import { mediaUrl, usesHostGator } from "@/lib/content/hostgator";
 import { mediaStorage } from "@/lib/content/storage";
 import { findUnusedUploads, formatBytes, pagesToCheck, type Severity } from "@/lib/health";
 
@@ -67,9 +69,12 @@ export async function checkPages(): Promise<PageCheck[]> {
 
   const checks = pages.map(async ({ path, label }) => ({ path, label, ...(await timedRequest(origin + path)) }));
   if (hero.image.src) {
-    const path = `/_next/image?url=${encodeURIComponent(hero.image.src)}&w=640&q=75`;
+    const uploaded = hero.image.src.startsWith("/uploads/");
+    const path = uploaded ? hero.image.src : `/_next/image?url=${encodeURIComponent(hero.image.src)}&w=640&q=75`;
+    const uploadedFile = hero.image.src.slice("/uploads/".length);
+    const url = uploaded && usesHostGator && isUploadPath(uploadedFile) ? mediaUrl(uploadedFile) : origin + path;
     checks.push(
-      timedRequest(origin + path).then((result) => ({ path, label: "Image resizing", ...result })),
+      timedRequest(url).then((result) => ({ path, label: uploaded ? "Uploaded image" : "Image resizing", ...result })),
     );
   }
   return Promise.all(checks);

@@ -23,6 +23,7 @@ export default function SiteImage({ image, sizes, preload, className }: SiteImag
   return (
     <Image
       src={image.src}
+      unoptimized={image.src.startsWith("/uploads/")}
       alt={image.alt}
       fill
       sizes={sizes}

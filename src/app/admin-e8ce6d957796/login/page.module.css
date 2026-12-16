@@ -18,7 +18,8 @@
   align-items: center;
   gap: 10px;
   width: min(100%, 400px);
-  padding: 36px 28px;
+  padding: 36px clamp(16px, 6vw, 28px);
+  overflow-wrap: anywhere;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background-color: var(--surface);

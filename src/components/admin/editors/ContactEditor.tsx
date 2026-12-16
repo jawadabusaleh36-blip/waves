@@ -1,6 +1,6 @@
 "use client";
 
-import { saveContent } from "@/app/admin/actions";
+import { saveContent } from "@/app/admin-e8ce6d957796/actions";
 import AdminLink from "@/components/admin/AdminLink";
 import EditorShell from "@/components/admin/EditorShell/EditorShell";
 import { FieldRow, ListField, Panel, SelectField, TextField } from "@/components/admin/Fields/Fields";
@@ -38,7 +38,7 @@ export default function ContactEditor({ initial }: { initial: ContactDraft }) {
         <>
           Contact details shown on every page (contact card, footer, menu icons) and the Contact
           page heading. The texts beside the quote form are under{" "}
-          <AdminLink href="/admin/home">Home page → Contact section</AdminLink>.
+          <AdminLink href="/admin-e8ce6d957796/home">Home page → Contact section</AdminLink>.
         </>
       }
       viewHref="/contact"

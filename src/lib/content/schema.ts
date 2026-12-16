@@ -177,7 +177,13 @@ const worksSchema = z.object({
         date: line,
         services: z.array(line).max(10),
         description: paragraph,
-        shots: z.array(z.object({ caption: line, note: line, image: imageSchema })).max(8),
+        shots: z.array(z.object({
+          caption: line,
+          note: line,
+          // A photo also serves as the poster when a video is present.
+          image: imageSchema,
+          video: z.string().regex(/^\/uploads\/works\/[0-9a-f-]{36}\.mp4$/).optional(),
+        })).max(8),
       }),
     )
     .max(50),
@@ -215,6 +221,7 @@ export type Contact = SiteContent["contact"];
 export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
 export type Service = z.infer<typeof serviceSchema>;
 export type Project = SiteContent["works"]["projects"][number];
+export type ProjectShot = Project["shots"][number];
 export type TitleText = z.infer<typeof titleText>;
 
 /** Top-level parts of the content that an editor can save. */

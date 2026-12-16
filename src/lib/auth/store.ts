@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { z } from "zod";
+import { authSettingsSchema, type AuthSettings, type SignInEvent } from "./schema";
+export type { AuthSettings, SignInEvent } from "./schema";
 import { settingsStorage } from "@/lib/content/storage";
 
 /* Admin login settings, kept next to the site content. */
@@ -12,29 +13,6 @@ export const LOCKOUT = { attempts: 5, windowMinutes: 15 };
 
 /** How many recent sign-in attempts are remembered. */
 const EVENT_LIMIT = 50;
-
-const signInEventSchema = z.object({
-  at: z.string(),
-  ok: z.boolean(),
-  ip: z.string(),
-  agent: z.string(),
-});
-
-const authSettingsSchema = z.object({
-  /** scrypt hash set from the dashboard; null means ADMIN_PASSWORD is used. */
-  passwordHash: z.string().nullable(),
-  passwordChangedAt: z.string().nullable(),
-  /** Random key that signs sessions (unless ADMIN_SESSION_SECRET is set). */
-  secret: z.string().min(32),
-  /** Bumped to invalidate every existing session. */
-  epoch: z.number().int().min(0),
-  sessionDays: z.union([z.literal(1), z.literal(7), z.literal(30)]),
-  /** Newest first. */
-  events: z.array(signInEventSchema),
-});
-
-export type SignInEvent = z.infer<typeof signInEventSchema>;
-export type AuthSettings = z.infer<typeof authSettingsSchema>;
 
 const KEY = "admin-auth";
 
@@ -49,9 +27,6 @@ function freshSettings(): AuthSettings {
   };
 }
 
-// One write at a time, so a sign-in and a settings change can't overwrite each other.
-let queue: Promise<unknown> = Promise.resolve();
-
 async function readStored() {
   const parsed = authSettingsSchema.safeParse(await settingsStorage.read(KEY));
   return parsed.success ? parsed.data : null;
@@ -59,13 +34,11 @@ async function readStored() {
 
 /** Applies a change to the settings and saves them (creating them on first use). */
 export function updateAuthSettings(change: (settings: AuthSettings) => AuthSettings) {
-  const run = queue.then(async () => {
-    const next = change((await readStored()) ?? freshSettings());
-    await settingsStorage.write(KEY, next);
-    return next;
+  return settingsStorage.mutate(KEY, (raw) => {
+    const parsed = authSettingsSchema.safeParse(raw);
+    const next = change(parsed.success ? parsed.data : freshSettings());
+    return { document: next, result: next };
   });
-  queue = run.catch(() => undefined);
-  return run;
 }
 
 export async function readAuthSettings(): Promise<AuthSettings> {

@@ -1,6 +1,6 @@
 "use client";
 
-import { saveContent } from "@/app/admin/actions";
+import { saveContent } from "@/app/admin-e8ce6d957796/actions";
 import AdminLink from "@/components/admin/AdminLink";
 import EditorShell from "@/components/admin/EditorShell/EditorShell";
 import { FieldRow, ListField, Panel, RangeField, TextField } from "@/components/admin/Fields/Fields";
@@ -27,6 +27,7 @@ export default function HomeEditor({ initial }: { initial: Home }) {
     >
       <Panel title="Hero" description="The large photo and headline at the top of the page.">
         <ImageField
+          folder="hero"
           label="Background image"
           value={value.hero.image}
           onChange={(image) => update((d) => void (d.hero.image = image))}
@@ -137,6 +138,7 @@ export default function HomeEditor({ initial }: { initial: Home }) {
           onChange={(text) => update((d) => void (d.about.body = text))}
         />
         <ImageField
+          folder="about"
           label="Image"
           value={value.about.image}
           onChange={(image) => update((d) => void (d.about.image = image))}
@@ -150,7 +152,7 @@ export default function HomeEditor({ initial }: { initial: Home }) {
         description={
           <>
             The heading above the service cards. To add, remove or edit services, go to{" "}
-            <AdminLink href="/admin/services">Services</AdminLink>.
+            <AdminLink href="/admin-e8ce6d957796/services">Services</AdminLink>.
           </>
         }
       >
@@ -215,7 +217,7 @@ export default function HomeEditor({ initial }: { initial: Home }) {
           <>
             The texts beside the quote form, used on both the home page and the Contact page. Names,
             phone, email and socials are under{" "}
-            <AdminLink href="/admin/contact">Contact &amp; socials</AdminLink>.
+            <AdminLink href="/admin-e8ce6d957796/contact">Contact &amp; socials</AdminLink>.
           </>
         }
       >

@@ -8,7 +8,7 @@ import { SESSION_COOKIE, tokenLooksValid } from "@/lib/auth/session";
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname === "/admin/login") return NextResponse.next();
+  if (pathname === "/admin-e8ce6d957796/login") return NextResponse.next();
 
   if (tokenLooksValid(request.cookies.get(SESSION_COOKIE)?.value)) {
     return NextResponse.next();
@@ -17,11 +17,11 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
-  const login = new URL("/admin/login", request.url);
+  const login = new URL("/admin-e8ce6d957796/login", request.url);
   login.searchParams.set("next", pathname);
   return NextResponse.redirect(login);
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*"],
+  matcher: ["/admin-e8ce6d957796/:path*", "/api/admin/:path*"],
 };

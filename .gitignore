@@ -45,3 +45,6 @@ next-env.d.ts
 
 # example environment file is safe to commit
 !.env.example
+
+# Private HostGator media configuration
+waves-media-config.php

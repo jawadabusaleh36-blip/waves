@@ -48,8 +48,14 @@
   gap: 24px;
 }
 
+/* The <li> carries the scroll reveal; the inner card handles hover, so the two transforms don't fight. */
 .item {
+  position: relative;
   display: flex;
+}
+
+.item:hover {
+  z-index: 1;
 }
 
 .card {
@@ -58,6 +64,21 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background-color: var(--surface);
+  transition:
+    border-color 0.3s ease,
+    transform 0.35s var(--ease-out),
+    box-shadow 0.35s var(--ease-out);
+}
+
+.card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card:hover {
+    transform: scale(1.05);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+  }
 }
 
 .media {

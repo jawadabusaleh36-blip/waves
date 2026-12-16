@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { CircleCheck, CircleX, LoaderCircle, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
-import { checkPages, removeUnusedUploads, type PageCheck } from "@/app/admin/(panel)/health/actions";
+import { checkPages, removeUnusedUploads, type PageCheck } from "@/app/admin-e8ce6d957796/(panel)/health/actions";
+import { useAdminDialog } from "@/components/admin/AdminDialog/AdminDialog";
 import type { Severity } from "@/lib/health";
 import styles from "./HealthWidgets.module.css";
 
@@ -123,29 +124,35 @@ export function PageChecks() {
 
 /** Deletes uploaded images that no current or kept version of the content uses. */
 export function CleanupUnused({ count, size }: { count: number; size: string }) {
+  const ask = useAdminDialog();
   const [message, setMessage] = useState<string | null>(null);
   const [running, start] = useTransition();
 
   if (count === 0 && !message) {
-    return <p className={styles.muted}>No unused images. Every uploaded image is in use or kept for restoring.</p>;
+    return <p className={styles.muted}>No unused media. Every uploaded file is in use or kept for restoring.</p>;
   }
 
   return (
     <div className={styles.toolbar}>
       <p className={styles.summary} role="status">
         {message ??
-          `${count} uploaded image${count === 1 ? " isn't" : "s aren't"} used anywhere, including the kept earlier versions (${size}).`}
+          `${count} uploaded file${count === 1 ? " isn't" : "s aren't"} used anywhere, including the kept earlier versions (${size}).`}
       </p>
       {count > 0 && (
         <button
           type="button"
           className={styles.button}
           disabled={running}
-          onClick={() => {
-            if (!window.confirm(`Delete ${count} unused image${count === 1 ? "" : "s"}? This can't be undone.`)) return;
+          onClick={async () => {
+            if (!(await ask({
+              kind: "remove",
+              title: "Delete unused media?",
+              description: `${count} unused file${count === 1 ? "" : "s"} (${size}) will be permanently deleted.`,
+              confirmLabel: "Delete files",
+            }))) return;
             start(async () => {
               const result = await removeUnusedUploads();
-              setMessage(`Removed ${result.count} image${result.count === 1 ? "" : "s"}, freeing ${result.freed}.`);
+              setMessage(`Removed ${result.count} file${result.count === 1 ? "" : "s"}, freeing ${result.freed}.`);
             });
           }}
         >
@@ -154,7 +161,7 @@ export function CleanupUnused({ count, size }: { count: number; size: string }) 
           ) : (
             <Trash2 size={15} aria-hidden="true" />
           )}
-          Remove unused images
+          Remove unused media
         </button>
       )}
     </div>

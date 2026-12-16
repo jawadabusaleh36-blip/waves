@@ -11,7 +11,7 @@ import {
   startSession,
 } from "@/lib/auth";
 import { lockedOutFor, readAuthSettings, recordSignIn } from "@/lib/auth/store";
-import { CONTENT_TAG, readContent } from "@/lib/content";
+import { CONTENT_TAG, parseStoredContent } from "@/lib/content";
 import {
   CONTENT_SECTIONS,
   emptyImage,
@@ -38,6 +38,9 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     return { error: "The admin password hasn't been set on the server yet." };
   }
 
+  const password = String(formData.get("password") ?? "");
+  if (!password) return { error: "Enter the admin password." };
+
   const { ip, agent } = await requestInfo();
   const waitMs = lockedOutFor(settings, ip);
   if (waitMs > 0) {
@@ -47,7 +50,7 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     };
   }
 
-  const ok = await passwordIsCorrect(String(formData.get("password") ?? ""), settings);
+  const ok = await passwordIsCorrect(password, settings);
   await recordSignIn({ at: new Date().toISOString(), ok, ip, agent });
   if (!ok) {
     // Slow down password guessing.
@@ -55,22 +58,19 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     return { error: "That password isn't right. Please try again." };
   }
 
-  await startSession();
+  await startSession(settings);
   const next = String(formData.get("next") ?? "");
-  redirect(next.startsWith("/admin") && !next.startsWith("/admin/login") ? next : "/admin");
+  redirect((next === "/admin-e8ce6d957796" || next.startsWith("/admin-e8ce6d957796/")) && !next.startsWith("/admin-e8ce6d957796/login") ? next : "/admin-e8ce6d957796");
 }
 
 export async function logout() {
   await endSession();
-  redirect("/admin/login");
+  redirect("/admin-e8ce6d957796/login");
 }
 
 /* -------------------------------------------------------------------------- */
 /* Saving                                                                     */
 /* -------------------------------------------------------------------------- */
-
-// One save at a time, so two quick saves can't overwrite each other's changes.
-let queue: Promise<unknown> = Promise.resolve();
 
 /** "home.hero.titleLine1" → "Home › Hero › Title line 1" */
 function describePath(path: PropertyKey[]) {
@@ -94,29 +94,28 @@ function describeIssues(issues: z.core.$ZodIssue[]) {
 async function commit(
   change: (content: SiteContent) => SiteContent | { error: string },
 ): Promise<SaveResult> {
-  const run = queue.then(async (): Promise<SaveResult> => {
-    const next = change(await readContent());
-    if ("error" in next) return { ok: false, message: next.error, issues: [] };
-
-    const parsed = siteContentSchema.safeParse(next);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        message: "Some fields need fixing before this can be saved.",
-        issues: describeIssues(parsed.error.issues),
-      };
-    }
-
-    await contentStorage.write(parsed.data);
-    updateTag(CONTENT_TAG);
-    return { ok: true, savedAt: new Date().toISOString() };
-  });
-  queue = run.catch(() => undefined);
-
   try {
-    return await run;
-  } catch (error) {
-    console.error("Saving content failed", error);
+    const result = await contentStorage.mutate<SaveResult>((raw) => {
+      const next = change(parseStoredContent(raw));
+      if ("error" in next) return { result: { ok: false, message: next.error, issues: [] } };
+
+      const parsed = siteContentSchema.safeParse(next);
+      if (!parsed.success) {
+        return {
+          result: {
+            ok: false,
+            message: "Some fields need fixing before this can be saved.",
+            issues: describeIssues(parsed.error.issues),
+          },
+        };
+      }
+
+      return { content: parsed.data, result: { ok: true, savedAt: new Date().toISOString() } };
+    });
+    if (result.ok) updateTag(CONTENT_TAG);
+    return result;
+  } catch {
+    console.error("Saving content failed.");
     return { ok: false, message: "The changes couldn't be saved. Please try again.", issues: [] };
   }
 }
@@ -160,7 +159,7 @@ export async function createService() {
     return { ...content, services: [...content.services, newService(slug)] };
   });
   if (!result.ok) return result;
-  redirect(`/admin/services/${slug}`);
+  redirect(`/admin-e8ce6d957796/services/${slug}`);
 }
 
 /** Saves one service. `originalSlug` finds it even when the slug itself was changed. */

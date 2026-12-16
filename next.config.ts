@@ -4,8 +4,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
-    // Admin image uploads (up to 15 MB) pass through the proxy's auth check.
-    proxyClientMaxBodySize: "16mb",
+    // Local media uploads pass through the proxy's auth check.
+    proxyClientMaxBodySize: "52mb",
     // Content saves from the admin dashboard.
     serverActions: {
       bodySizeLimit: "2mb",

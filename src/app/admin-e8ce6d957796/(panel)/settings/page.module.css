@@ -82,3 +82,27 @@
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 12px;
 }
+
+@media (max-width: 600px) {
+  .table {
+    table-layout: fixed;
+  }
+
+  .table th,
+  .table td {
+    padding: 8px 4px;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table th:nth-child(2) {
+    width: 21%;
+  }
+
+  .ok,
+  .failed {
+    flex-wrap: wrap;
+    gap: 2px 4px;
+  }
+}

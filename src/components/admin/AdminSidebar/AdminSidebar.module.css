@@ -6,9 +6,28 @@
   gap: 24px;
   height: 100vh;
   height: 100svh;
+  overflow-y: auto;
   padding: 20px 14px;
   border-right: 1px solid var(--border);
   background-color: var(--surface);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toggle {
+  display: none;
+}
+
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 24px;
 }
 
 .brand {
@@ -75,27 +94,76 @@
 
 @media (max-width: 860px) {
   .sidebar {
-    position: static;
-    height: auto;
-    gap: 12px;
+    --bar-height: 64px;
+
+    z-index: 20;
+    height: var(--bar-height);
+    padding: 0 var(--admin-gutter);
+    overflow: visible;
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
 
-  .links {
-    flex-direction: row;
-    flex-wrap: wrap;
+  .bar {
+    height: 100%;
+  }
+
+  .brand {
+    padding-inline: 0;
+  }
+
+  .toggle {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .toggle[aria-expanded="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .panel {
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    display: none;
+    gap: 12px;
+    max-height: calc(100dvh - var(--bar-height));
+    padding: 12px var(--admin-gutter) max(16px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-bottom: 1px solid var(--border);
+    background-color: var(--surface);
+    box-shadow: 0 14px 28px rgb(0 0 0 / 35%);
+  }
+
+  .panel[data-expanded="true"] {
+    display: flex;
   }
 
   .link {
-    width: auto;
-    padding: 8px 10px;
-    font-size: 13px;
+    min-height: 44px;
   }
 
   .footer {
     flex-direction: row;
+    flex-wrap: wrap;
     margin-top: 0;
     padding-top: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link {
+    transition: none;
   }
 }

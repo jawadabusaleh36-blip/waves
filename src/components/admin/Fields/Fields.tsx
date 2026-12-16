@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, Plus, Trash2, X } from "lucide-react";
+import { useAdminDialog } from "@/components/admin/AdminDialog/AdminDialog";
 import { cx } from "@/lib/cx";
 import styles from "./Fields.module.css";
 
@@ -258,6 +259,7 @@ export function ListField<T>({
   min = 0,
   hint,
 }: ListFieldProps<T>) {
+  const ask = useAdminDialog();
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
 
   function move(index: number, direction: -1 | 1) {
@@ -266,8 +268,14 @@ export function ListField<T>({
     onChange(next);
   }
 
-  function remove(index: number) {
-    if (!window.confirm(`Remove "${itemTitle(items[index], index)}"?`)) return;
+  async function remove(index: number) {
+    const title = itemTitle(items[index], index);
+    if (!(await ask({
+      kind: "remove",
+      title: `Remove from ${label.toLowerCase()}?`,
+      description: `“${title}” will be removed from this draft. Save changes to publish the removal.`,
+      confirmLabel: "Remove",
+    }))) return;
     onChange(items.filter((_, i) => i !== index));
     setCollapsed(new Set());
   }
@@ -355,7 +363,14 @@ export function ListField<T>({
         type="button"
         className={styles.addButton}
         disabled={items.length >= max}
-        onClick={() => onChange([...items, create()])}
+        onClick={async () => {
+          if (await ask({
+            kind: "add",
+            title: `${addLabel}?`,
+            description: "A new entry will open in this draft. Fill in its details and save to publish it.",
+            confirmLabel: addLabel,
+          })) onChange([...items, create()]);
+        }}
       >
         <Plus size={16} aria-hidden="true" />
         {addLabel}

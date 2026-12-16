@@ -9,12 +9,15 @@ export const CONTENT_TAG = "site-content";
 
 /** Reads the saved content straight from storage, falling back to the seed. */
 export async function readContent(): Promise<SiteContent> {
-  const raw = await contentStorage.read();
+  return parseStoredContent(await contentStorage.read());
+}
+
+export function parseStoredContent(raw: unknown): SiteContent {
   if (raw === null) return seedContent;
   const parsed = siteContentSchema.safeParse(raw);
   if (parsed.success) return parsed.data;
   // Shouldn't happen (every save is validated), but never take the site down over it.
-  console.error("Saved site content is invalid; showing the default content.", parsed.error.issues);
+  console.error("Saved site content is invalid; showing the default content.");
   return seedContent;
 }
 
