@@ -165,8 +165,6 @@ export default function QuoteForm({ email }: { email: string }) {
       return;
     }
 
-    // No backend yet, so hand the inquiry to the visitor's email app, addressed to the team.
-    // TODO: post to an API route or email service instead once one is set up.
     window.location.href = inquiryMailto(email, {
       ...data,
       fullName: data.fullName.trim(),
@@ -176,8 +174,6 @@ export default function QuoteForm({ email }: { email: string }) {
       details: data.details.trim(),
     });
 
-    setData(initialData);
-    setAttempted(false);
     setSubmitted(true);
   }
 
@@ -313,7 +309,7 @@ export default function QuoteForm({ email }: { email: string }) {
       </Field>
 
       <Button type="submit" fullWidth className={styles.submit}>
-        Send Inquiry
+        Open Email App
         <ChevronsRight size={14} aria-hidden="true" />
       </Button>
 

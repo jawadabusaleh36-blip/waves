@@ -9,11 +9,6 @@
 }
 
 .header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px 48px;
   margin-bottom: 48px;
 }
 
@@ -30,7 +25,8 @@
   font-size: 15px;
 }
 
-.aside {
+.description {
+  margin-top: 16px;
   max-width: 44ch;
   color: var(--text-muted);
   font-size: 12px;

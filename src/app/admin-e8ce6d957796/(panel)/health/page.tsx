@@ -93,7 +93,11 @@ export default async function HealthPage() {
 
       <Panel title="Storage" description="Where edited content and uploaded images are saved.">
         <CheckList checks={report.storage} />
-        <CleanupUnused count={report.unusedUploads.count} size={formatBytes(report.unusedUploads.bytes)} />
+        {report.unusedUploads ? (
+          <CleanupUnused count={report.unusedUploads.count} size={formatBytes(report.unusedUploads.bytes)} />
+        ) : (
+          <p className={styles.empty}>Media cleanup is unavailable until the media list can be loaded.</p>
+        )}
       </Panel>
 
       <Panel title="Security">

@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Activity, ArrowRight, BriefcaseBusiness, House, Info, KeyRound, Phone, Wrench } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { readContent } from "@/lib/content";
 import { getHealthReport, summarise } from "@/lib/health";
+import type { SiteContent } from "@/lib/content/schema";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-export default async function AdminDashboard() {
-  await requireAdmin();
-  const content = await readContent();
-  const { problems, warnings } = summarise(await getHealthReport());
-  const healthText =
-    problems || warnings
+async function HealthSummary({ content }: { content: SiteContent }) {
+  const { problems, warnings } = summarise(await getHealthReport(content));
+  return problems || warnings
       ? [
           problems && `${problems} problem${problems === 1 ? "" : "s"}`,
           warnings && `${warnings} warning${warnings === 1 ? "" : "s"}`,
@@ -21,6 +20,11 @@ export default async function AdminDashboard() {
           .filter(Boolean)
           .join(", ") + " to review."
       : "No problems found in content, storage or security.";
+}
+
+export default async function AdminDashboard() {
+  await requireAdmin();
+  const content = await readContent();
 
   const cards = [
     {
@@ -57,7 +61,11 @@ export default async function AdminDashboard() {
       href: "/admin-e8ce6d957796/health",
       icon: Activity,
       title: "Website health",
-      text: healthText,
+      text: (
+        <Suspense fallback="Checking site health…">
+          <HealthSummary content={content} />
+        </Suspense>
+      ),
     },
     {
       href: "/admin-e8ce6d957796/settings",

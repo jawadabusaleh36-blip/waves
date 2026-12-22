@@ -11,13 +11,11 @@ export default async function ServicesPage() {
     <section className={styles.section} aria-labelledby="services-page-title">
       <div className={styles.inner}>
         <header className={styles.header}>
-          <div>
-            <h1 id="services-page-title" className={styles.title}>
-              <TitleMask>{servicesPage.title}</TitleMask>
-            </h1>
-            <p className={styles.subtitle}>{servicesPage.subtitle}</p>
-          </div>
-          <p className={styles.aside}>{servicesPage.aside}</p>
+          <h1 id="services-page-title" className={styles.title}>
+            <TitleMask>{servicesPage.title}</TitleMask>
+          </h1>
+          <p className={styles.subtitle}>{servicesPage.subtitle}</p>
+          <p className={styles.description}>{servicesPage.aside}</p>
         </header>
 
         <ul className={styles.grid}>

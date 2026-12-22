@@ -135,7 +135,7 @@ export default async function ContactSection({ variant = "section" }: ContactSec
           >
             <h3 className={styles.formTitle}>{copy.formTitle}</h3>
             <p className={styles.formSubtitle}>{copy.formSubtitle}</p>
-            <QuoteForm email={contact.email} />
+            <QuoteForm email="michealzakka@gmail.com" />
           </div>
         </div>
       </div>

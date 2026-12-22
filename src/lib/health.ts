@@ -8,7 +8,7 @@ import { SOCIAL_LABELS, serviceHref } from "@/lib/content/links";
 import { siteContentSchema, type SiteContent, type SiteImage } from "@/lib/content/schema";
 import { isUploadPath } from "@/lib/content/upload-path";
 import { usesHostGator } from "@/lib/content/hostgator";
-import { STORAGE_DIR, contentStorage, mediaStorage, usesPostgres } from "@/lib/content/storage";
+import { STORAGE_DIR, contentStorage, mediaStorage, usesPostgres, type StoredFile } from "@/lib/content/storage";
 
 /* Checks behind the admin's Website health page. */
 
@@ -34,7 +34,7 @@ export type ContentIssue = {
 export type HealthReport = {
   content: ContentIssue[];
   storage: Check[];
-  unusedUploads: { count: number; bytes: number };
+  unusedUploads: { count: number; bytes: number } | null;
   security: Check[];
   server: Check[];
 };
@@ -100,8 +100,8 @@ function imageSlots(content: SiteContent): ImageSlot[] {
   return slots;
 }
 
-async function imageExists(src: string, uploads: Set<string>) {
-  if (src.startsWith("/uploads/")) return uploads.has(src.slice("/uploads/".length));
+async function imageExists(src: string, uploads: Set<string> | null) {
+  if (src.startsWith("/uploads/")) return uploads?.has(src.slice("/uploads/".length)) ?? true;
   try {
     await access(path.join(/*turbopackIgnore: true*/ process.cwd(), "public", decodeURIComponent(src)));
     return true;
@@ -120,9 +120,8 @@ function isPlaceholderUrl(url: string) {
   }
 }
 
-async function contentIssues(content: SiteContent): Promise<ContentIssue[]> {
+async function contentIssues(content: SiteContent, uploads: Set<string> | null): Promise<ContentIssue[]> {
   const issues: ContentIssue[] = [];
-  const uploads = new Set((await mediaStorage.list()).map((file) => file.fileName));
 
   for (const { image, where, href, required } of imageSlots(content)) {
     if (!image.src) {
@@ -176,7 +175,7 @@ async function contentIssues(content: SiteContent): Promise<ContentIssue[]> {
   }
   content.works.projects.forEach((project, i) => {
     for (const [index, shot] of project.shots.entries()) {
-      if (shot.video && !uploads.has(shot.video.slice("/uploads/".length))) {
+      if (shot.video && uploads && !uploads.has(shot.video.slice("/uploads/".length))) {
         issues.push({
           severity: "problem",
           where: `Works › ${project.title || `Project ${i + 1}`} › ${shot.caption || `Media ${index + 1}`}`,
@@ -197,15 +196,23 @@ async function contentIssues(content: SiteContent): Promise<ContentIssue[]> {
 
 /** Uploaded files that neither the current content nor any kept version uses. */
 export async function findUnusedUploads() {
+  const [uploads, content, versions] = await Promise.all([
+    mediaStorage.list(),
+    readContent(),
+    contentStorage.history(),
+  ]);
+  return unreferencedUploads(uploads, [JSON.stringify(content), ...versions.map(({ json }) => json)]);
+}
+
+function unreferencedUploads(uploads: StoredFile[], texts: string[]) {
   const referenced = new Set<string>();
-  const texts = [JSON.stringify(await readContent()), ...(await contentStorage.history()).map((v) => v.json)];
   for (const text of texts) {
     for (const [, fileName] of text.matchAll(UPLOAD_REFERENCE)) {
       if (isUploadPath(fileName)) referenced.add(fileName);
     }
   }
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-  return (await mediaStorage.list()).filter((file) =>
+  return uploads.filter((file) =>
     !referenced.has(file.fileName) && (!usesHostGator || file.modified.getTime() <= cutoff),
   );
 }
@@ -222,7 +229,7 @@ async function storageWritable() {
   }
 }
 
-async function storageChecks(): Promise<{ checks: Check[]; unusedUploads: HealthReport["unusedUploads"] }> {
+async function storageChecks(uploads: StoredFile[] | null, content: SiteContent): Promise<{ checks: Check[]; unusedUploads: HealthReport["unusedUploads"] }> {
   const checks: Check[] = [];
   const production = process.env.NODE_ENV === "production";
 
@@ -269,15 +276,25 @@ async function storageChecks(): Promise<{ checks: Check[]; unusedUploads: Health
     severity: "ok",
   });
 
-  const uploads = await mediaStorage.list();
-  checks.push({
-    label: "Uploaded media",
-    value: `${uploads.length} (${formatBytes(uploads.reduce((sum, file) => sum + file.size, 0))})`,
-    severity: "ok",
-  });
+  if (uploads) {
+    checks.push({
+      label: "Uploaded media",
+      value: `${uploads.length} (${formatBytes(uploads.reduce((sum, file) => sum + file.size, 0))})`,
+      severity: "ok",
+    });
+  } else {
+    checks.push({
+      label: "Uploaded media",
+      value: "Couldn’t load the media list",
+      detail: usesHostGator ? "Check the HostGator connection and reload this page." : "Check the upload directory and reload this page.",
+      severity: "problem",
+    });
+  }
 
-  const unused = await findUnusedUploads();
-  const unusedBytes = unused.reduce((sum, file) => sum + file.size, 0);
+  const unused = uploads && unreferencedUploads(uploads, [
+    JSON.stringify(content),
+    ...versions.map(({ json }) => json),
+  ]);
 
   if (!usesPostgres || !usesHostGator) {
     try {
@@ -294,7 +311,10 @@ async function storageChecks(): Promise<{ checks: Check[]; unusedUploads: Health
     }
   }
 
-  return { checks, unusedUploads: { count: unused.length, bytes: unusedBytes } };
+  return {
+    checks,
+    unusedUploads: unused && { count: unused.length, bytes: unused.reduce((sum, file) => sum + file.size, 0) },
+  };
 }
 
 /* ---------- Security & server ---------- */
@@ -350,11 +370,17 @@ function serverChecks(): Check[] {
   ];
 }
 
-export async function getHealthReport(): Promise<HealthReport> {
-  const content = await readContent();
+export async function getHealthReport(content?: SiteContent): Promise<HealthReport> {
+  const [current, uploads] = await Promise.all([
+    content ?? readContent(),
+    mediaStorage.list().catch((error: unknown) => {
+      console.error("Media health check failed:", error instanceof Error ? error.message : "Unknown storage error");
+      return null;
+    }),
+  ]);
   const [issues, storage, security] = await Promise.all([
-    contentIssues(content),
-    storageChecks(),
+    contentIssues(current, uploads ? new Set(uploads.map((file) => file.fileName)) : null),
+    storageChecks(uploads, current),
     securityChecks(),
   ]);
   return {
